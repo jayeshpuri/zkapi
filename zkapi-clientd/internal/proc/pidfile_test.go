@@ -4,11 +4,20 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
 
+func requireLinuxReaping(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS != "linux" {
+		t.Skip("process reaping uses /proc on Linux")
+	}
+}
+
 func TestWriteAndReap(t *testing.T) {
+	requireLinuxReaping(t)
 	sleep, err := exec.LookPath("sleep")
 	if err != nil {
 		t.Skip("sleep not available")
@@ -45,6 +54,7 @@ func waitArgs(t *testing.T, pid int) {
 }
 
 func TestReapMatching(t *testing.T) {
+	requireLinuxReaping(t)
 	sleep, err := exec.LookPath("sleep")
 	if err != nil {
 		t.Skip("sleep not available")
@@ -63,6 +73,7 @@ func TestReapMatching(t *testing.T) {
 }
 
 func TestReapMatchingLeavesOtherArgs(t *testing.T) {
+	requireLinuxReaping(t)
 	sleep, err := exec.LookPath("sleep")
 	if err != nil {
 		t.Skip("sleep not available")

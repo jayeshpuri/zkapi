@@ -17,8 +17,6 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -232,7 +230,7 @@ func TestConnectMissingTokenFailsFast(t *testing.T) {
 
 // TestNewClientEndToEnd runs a full HTTPS request through the CONNECT dialer
 // against a fake proxy and a real TLS server, with a self-signed server
-// certificate trusted through SSL_CERT_FILE.
+// certificate trusted through the package TLS config.
 func TestNewClientEndToEnd(t *testing.T) {
 	certPEM, keyPEM := selfSigned(t, "127.0.0.1")
 	cert, err := tls.X509KeyPair(certPEM, keyPEM)
@@ -245,11 +243,11 @@ func TestNewClientEndToEnd(t *testing.T) {
 	server.TLS = &tls.Config{Certificates: []tls.Certificate{cert}}
 	server.StartTLS()
 	defer server.Close()
-	certFile := filepath.Join(t.TempDir(), "cert.pem")
-	if err := os.WriteFile(certFile, certPEM, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("SSL_CERT_FILE", certFile)
+	pool := x509.NewCertPool()
+	pool.AddCert(server.Certificate())
+	oldTLS := tlsConfig
+	tlsConfig = &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool}
+	defer func() { tlsConfig = oldTLS }()
 
 	destination := strings.TrimPrefix(server.URL, "https://")
 	proxy := startFakeProxy(t, "sekret")
